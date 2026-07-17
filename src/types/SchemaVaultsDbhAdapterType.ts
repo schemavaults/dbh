@@ -20,7 +20,7 @@ export function isValidDbhAdapterType(
   if (typeof adapter_type !== "string") {
     return false;
   }
-  return (SCHEMAVAULTS_DBH_ADAPTER_TYPES as readonly string[]).includes(
-    adapter_type,
-  );
+  return (
+    SCHEMAVAULTS_DBH_ADAPTER_TYPES satisfies readonly string[] as readonly string[]
+  ).includes(adapter_type);
 }
