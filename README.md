@@ -70,6 +70,38 @@ npx @schemavaults/dbh migrate ./tests/tmp/example-compiled-migrations --environm
 rm -rf ./tests/tmp
 ```
 
+#### Choosing a database adapter
+
+The `migrate` and `reverse` commands accept an `-a, --adapter <adapter>` flag to select which database adapter is used:
+
+- `postgres` — direct Postgres connection via a `pg` connection pool
+- `postgres-neon-proxy` — Postgres connection tunneled through a Neon-compatible WebSocket proxy
+
+```bash
+# apply migrations over a direct postgres connection
+npx @schemavaults/dbh migrate ./migrations --environment development --adapter postgres
+
+# or select the adapter via environment variable instead of the flag
+SCHEMAVAULTS_DBH_ADAPTER="postgres" npx @schemavaults/dbh migrate ./migrations --environment development
+```
+
+The adapter is resolved in the following order of precedence:
+
+1. the explicit `--adapter` CLI flag
+2. the `SCHEMAVAULTS_DBH_ADAPTER` environment variable (also honoured when defined in an `--env-file`)
+3. `postgres-neon-proxy` (the default, matching historical CLI behavior)
+
+The `createDbh()` factory honours the same environment variable when an adapter type is not explicitly set:
+
+```ts
+import createDbh from "@schemavaults/dbh/create-dbh";
+
+// e.g. SCHEMAVAULTS_DBH_ADAPTER="postgres"
+await using dbh = await createDbh(undefined, { environment: "development" });
+```
+
+Note that `createDbh()` has no default adapter: if no adapter type is passed and `SCHEMAVAULTS_DBH_ADAPTER` is unset (or set to an unrecognized value), it throws.
+
 ## Required Environment Variables
 
 Ensure that the following environment variables are defined:
@@ -81,6 +113,19 @@ POSTGRES_URL_NON_POOLING=""
 POSTGRES_HOST=""
 POSTGRES_PORT="5432"
 POSTGRES_DATABASE=""
+```
+
+### Optional Environment Variables
+
+```bash
+# Which database adapter to use when one is not explicitly selected
+# (via the CLI's --adapter flag or createDbh()'s adapter_type argument):
+#   "postgres" | "postgres-neon-proxy"
+SCHEMAVAULTS_DBH_ADAPTER=""
+
+# Enable verbose adapter logging ("true" | "false");
+# defaults to enabled outside of the production environment
+SCHEMAVAULTS_DBH_DEBUG=""
 ```
 
 ## Examples / Integration Tests

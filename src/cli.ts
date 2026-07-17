@@ -3,9 +3,15 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import { execSync, spawn } from "child_process";
-import { SchemaVaultsPostgresNeonProxyAdapter } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
+import createDbh from "@/create-dbh";
 import { migrate, reverse } from "@/migrate";
 import type { SchemaVaultsAppEnvironment } from "@/types/SchemaVaultsAppEnvironment";
+import {
+  isValidDbhAdapterType,
+  SCHEMAVAULTS_DBH_ADAPTER_TYPES,
+  type SchemaVaultsDbhAdapterType,
+} from "@/types/SchemaVaultsDbhAdapterType";
+import getDbhAdapterTypeFromEnv from "@/utils/getDbhAdapterTypeFromEnv";
 import { loadEnvFile } from "@/utils/loadEnvFile";
 import { validateMigrationDirectory } from "@/utils/validateMigrationDirectory";
 
@@ -24,6 +30,38 @@ dbhCli
   .description("@schemavaults/dbh CLI — database migration tools")
   .version(version);
 
+const ADAPTER_OPTION_DESCRIPTION = `Database adapter to use (${SCHEMAVAULTS_DBH_ADAPTER_TYPES.join("|")}); falls back to the SCHEMAVAULTS_DBH_ADAPTER environment variable, then to 'postgres-neon-proxy'`;
+
+/**
+ * Resolve which adapter the CLI should use, in order of precedence:
+ * explicit `--adapter` flag > `SCHEMAVAULTS_DBH_ADAPTER` env var >
+ * `'postgres-neon-proxy'` (the historical CLI default).
+ *
+ * Must be called after `--env-file` has been loaded so the env var can come
+ * from the env file. Exits the process on an invalid flag or env var value.
+ */
+function resolveCliAdapterType(
+  adapterFlag: string | undefined,
+): SchemaVaultsDbhAdapterType {
+  if (typeof adapterFlag === "string") {
+    if (!isValidDbhAdapterType(adapterFlag)) {
+      console.error(
+        `Invalid --adapter value '${adapterFlag}'! Expected one of: ${SCHEMAVAULTS_DBH_ADAPTER_TYPES.join(", ")}`,
+      );
+      process.exit(1);
+    }
+    return adapterFlag;
+  }
+  let adapterFromEnv: SchemaVaultsDbhAdapterType | undefined;
+  try {
+    adapterFromEnv = getDbhAdapterTypeFromEnv();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+  return adapterFromEnv ?? "postgres-neon-proxy";
+}
+
 dbhCli
   .command("migrate")
   .description(
@@ -35,20 +73,33 @@ dbhCli
     "-e, --environment <environment>",
     "App environment (development|test|staging|production)",
   )
+  .option("-a, --adapter <adapter>", ADAPTER_OPTION_DESCRIPTION)
   .option("--ws-proxy-url <url>", "Custom WebSocket proxy URL")
   .option("--env-file <path>", "Path to env file to load (e.g. .env)")
   .action(
     async (
       folder: string,
       version: string | undefined,
-      opts: { environment: string; wsProxyUrl?: string; envFile?: string },
+      opts: {
+        environment: string;
+        adapter?: string;
+        wsProxyUrl?: string;
+        envFile?: string;
+      },
     ) => {
       if (opts.envFile) {
         loadEnvFile(opts.envFile);
       }
 
+      const adapterType = resolveCliAdapterType(opts.adapter);
+      if (adapterType !== "postgres-neon-proxy" && opts.wsProxyUrl) {
+        console.warn(
+          `Warning: --ws-proxy-url is only used by the 'postgres-neon-proxy' adapter and will be ignored by '${adapterType}'.`,
+        );
+      }
+
       const resolvedFolder = path.resolve(folder);
-      const adapter = new SchemaVaultsPostgresNeonProxyAdapter<object>({
+      const adapter = await createDbh<object>(adapterType, {
         environment: opts.environment as SchemaVaultsAppEnvironment,
         wsProxyUrl: opts.wsProxyUrl,
       });
@@ -85,20 +136,33 @@ dbhCli
     "-e, --environment <environment>",
     "App environment (development|test|staging|production)",
   )
+  .option("-a, --adapter <adapter>", ADAPTER_OPTION_DESCRIPTION)
   .option("--ws-proxy-url <url>", "Custom WebSocket proxy URL")
   .option("--env-file <path>", "Path to env file to load (e.g. .env)")
   .action(
     async (
       folder: string,
       version: string,
-      opts: { environment: string; wsProxyUrl?: string; envFile?: string },
+      opts: {
+        environment: string;
+        adapter?: string;
+        wsProxyUrl?: string;
+        envFile?: string;
+      },
     ) => {
       if (opts.envFile) {
         loadEnvFile(opts.envFile);
       }
 
+      const adapterType = resolveCliAdapterType(opts.adapter);
+      if (adapterType !== "postgres-neon-proxy" && opts.wsProxyUrl) {
+        console.warn(
+          `Warning: --ws-proxy-url is only used by the 'postgres-neon-proxy' adapter and will be ignored by '${adapterType}'.`,
+        );
+      }
+
       const resolvedFolder = path.resolve(folder);
-      const adapter = new SchemaVaultsPostgresNeonProxyAdapter<object>({
+      const adapter = await createDbh<object>(adapterType, {
         environment: opts.environment as SchemaVaultsAppEnvironment,
         wsProxyUrl: opts.wsProxyUrl,
       });

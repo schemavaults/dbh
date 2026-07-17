@@ -38,4 +38,4 @@ The package has two export entrypoints: `.` (adapter + sql + types), `./sql` (Ky
 ## Environment Variables
 
 The adapter reads these from `process.env` when credentials aren't passed directly:
-`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING` (optional), `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE`. Debug mode via `SCHEMAVAULTS_DBH_DEBUG=true`.
+`POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING` (optional), `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DATABASE`. Debug mode via `SCHEMAVAULTS_DBH_DEBUG=true`. Adapter selection via `SCHEMAVAULTS_DBH_ADAPTER` (`postgres` | `postgres-neon-proxy`) — used by the CLI's `migrate`/`reverse` commands and by `createDbh` when no adapter type is passed explicitly; the CLI's `--adapter` flag takes precedence, and the CLI defaults to `postgres-neon-proxy`.

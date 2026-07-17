@@ -43,7 +43,7 @@ export class SchemaVaultsPostgresAdapter<KyselyTablesType extends object>
     super(opts);
     if (this.debug) {
       console.log(
-        "[SchemaVaultsPostgresNeonProxyAdapter] Initialized SchemaVaults x Kysely x Neon database adapter in environment: ",
+        "[SchemaVaultsPostgresAdapter] Initialized SchemaVaults x Kysely x Postgres database adapter in environment: ",
         this.env,
       );
     }
