@@ -2,6 +2,15 @@
 
 export { default as default, default as createDbh } from "./create-dbh";
 
+// Adapter type discriminator ("postgres" | "postgres-neon-proxy") + helpers
+// for resolving it from the SCHEMAVAULTS_DBH_ADAPTER environment variable
+export {
+  isValidDbhAdapterType,
+  SCHEMAVAULTS_DBH_ADAPTER_TYPES,
+} from "@/types/SchemaVaultsDbhAdapterType";
+export type { SchemaVaultsDbhAdapterType } from "@/types/SchemaVaultsDbhAdapterType";
+export { getDbhAdapterTypeFromEnv } from "@/utils/getDbhAdapterTypeFromEnv";
+
 // Postgres Neon Proxy Adapter (for use in serverless environments)
 export { SchemaVaultsPostgresNeonProxyAdapter } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
 export type {

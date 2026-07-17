@@ -10,6 +10,9 @@ import type {
   SchemaVaultsPostgresNeonProxyAdapter,
   ISchemaVaultsPostgresNeonProxyAdapterConstructorOpts,
 } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
+import type { SchemaVaultsDbhAdapterType } from "@/types/SchemaVaultsDbhAdapterType";
+import { SCHEMAVAULTS_DBH_ADAPTER_TYPES } from "@/types/SchemaVaultsDbhAdapterType";
+import getDbhAdapterTypeFromEnv from "@/utils/getDbhAdapterTypeFromEnv";
 
 const ADAPTER_MAP = {
   postgres: async () =>
@@ -20,9 +23,9 @@ const ADAPTER_MAP = {
     await import("@/adapters/schemavaults-postgres-neon-proxy-adapter").then(
       (mod) => mod.SchemaVaultsPostgresNeonProxyAdapter,
     ),
-} as const;
+} as const satisfies Record<SchemaVaultsDbhAdapterType, unknown>;
 
-type AdapterKey = keyof typeof ADAPTER_MAP;
+type AdapterKey = SchemaVaultsDbhAdapterType;
 
 /**
  * Asynchronously construct a SchemaVaults database handler for the given
@@ -40,6 +43,8 @@ type AdapterKey = keyof typeof ADAPTER_MAP;
  *   - `"postgres"` — direct Postgres connection via `pg` Pool.
  *   - `"postgres-neon-proxy"` — Postgres connection tunneled through a
  *     Neon-compatible WebSocket proxy (serverless/edge-friendly).
+ *   - `undefined` — fall back to the `SCHEMAVAULTS_DBH_ADAPTER` environment
+ *     variable; throws if the variable is unset or invalid.
  * @param opts - Adapter-specific constructor options. The shape is narrowed
  *   per-overload to match the chosen `adapter_type`.
  *
@@ -79,6 +84,14 @@ type AdapterKey = keyof typeof ADAPTER_MAP;
  * });
  * ```
  *
+ * @example Adapter type resolved from the SCHEMAVAULTS_DBH_ADAPTER env var
+ * ```ts
+ * // e.g. SCHEMAVAULTS_DBH_ADAPTER="postgres"
+ * await using dbh = await createDbh<DB>(undefined, {
+ *   environment: "development",
+ * });
+ * ```
+ *
  * @see {@link SchemaVaultsPostgresAdapter} — adapter loaded when
  *   `adapter_type === "postgres"`.
  * @see {@link SchemaVaultsPostgresNeonProxyAdapter} — adapter loaded when
@@ -95,10 +108,30 @@ export default async function createDbh<KyselyTablesType extends object>(
   adapter_type: "postgres-neon-proxy",
   opts: ISchemaVaultsPostgresNeonProxyAdapterConstructorOpts,
 ): Promise<SchemaVaultsPostgresNeonProxyAdapter<KyselyTablesType>>;
+/**
+ * When `adapter_type` is not known statically (or is `undefined`, deferring to
+ * the `SCHEMAVAULTS_DBH_ADAPTER` environment variable), the return type can
+ * only be narrowed to the shared {@link IDatabaseHandler} interface.
+ */
 export default async function createDbh<KyselyTablesType extends object>(
-  adapter_type: AdapterKey,
+  adapter_type: AdapterKey | undefined,
+  opts:
+    | ISchemaVaultsPostgresAdapterConstructorOpts
+    | ISchemaVaultsPostgresNeonProxyAdapterConstructorOpts,
+): Promise<IDatabaseHandler<KyselyTablesType>>;
+export default async function createDbh<KyselyTablesType extends object>(
+  adapter_type: AdapterKey | undefined,
   opts: IAbstractSchemaVaultsDbhAdapterConstructorOpts,
 ): Promise<IDatabaseHandler<KyselyTablesType>> {
+  if (typeof adapter_type === "undefined") {
+    // Fall back to the SCHEMAVAULTS_DBH_ADAPTER environment variable
+    adapter_type = getDbhAdapterTypeFromEnv();
+    if (typeof adapter_type === "undefined") {
+      throw new TypeError(
+        `No adapter type was passed to createDbh and the SCHEMAVAULTS_DBH_ADAPTER environment variable is not set! Expected one of: ${SCHEMAVAULTS_DBH_ADAPTER_TYPES.join(", ")}`,
+      );
+    }
+  }
   if (typeof adapter_type !== "string") {
     throw new TypeError(`Invalid adapter type '${typeof adapter_type}'`);
   }
