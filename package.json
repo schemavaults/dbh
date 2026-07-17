@@ -1,8 +1,8 @@
 {
   "name": "@schemavaults/dbh",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "Easily connect to PostgresDB from serverless environment",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": false,
   "repository": {
     "type": "git",
