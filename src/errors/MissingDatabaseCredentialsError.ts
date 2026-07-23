@@ -9,6 +9,7 @@ export const REQUIRED_POSTGRES_CREDENTIAL_KEYS = [
   "POSTGRES_DATABASE",
   "POSTGRES_USER",
   "POSTGRES_PASSWORD",
+  "POSTGRES_URL"
 ] as const;
 
 export type RequiredPostgresCredentialKey =
