@@ -11,6 +11,14 @@ export {
 export type { SchemaVaultsDbhAdapterType } from "@/types/SchemaVaultsDbhAdapterType";
 export { getDbhAdapterTypeFromEnv } from "@/utils/getDbhAdapterTypeFromEnv";
 
+// Error thrown when required database credentials are absent from both the
+// credentials option and environment variables; lists every missing key
+export {
+  MissingDatabaseCredentialsError,
+  REQUIRED_POSTGRES_CREDENTIAL_KEYS,
+} from "@/errors/MissingDatabaseCredentialsError";
+export type { RequiredPostgresCredentialKey } from "@/errors/MissingDatabaseCredentialsError";
+
 // Postgres Neon Proxy Adapter (for use in serverless environments)
 export { SchemaVaultsPostgresNeonProxyAdapter } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
 export type {

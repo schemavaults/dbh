@@ -2,6 +2,10 @@ import type {
   BaseInitializablePostgresDatabaseCredentials,
   PostgresDatabaseCredentials,
 } from "@/types/PostgresDatabaseCredentials";
+import {
+  MissingDatabaseCredentialsError,
+  REQUIRED_POSTGRES_CREDENTIAL_KEYS,
+} from "@/errors/MissingDatabaseCredentialsError";
 import maybeStripQuotes from "@/utils/maybeStripQuotes";
 import buildPostgresUrl from "./buildPostgresUrl";
 
@@ -60,19 +64,48 @@ function parseDatabaseCredentials(
     }
   }
 
-  const POSTGRES_HOST = maybeStripQuotes(
-    typeof minimum_credentials.POSTGRES_HOST === "string"
-      ? minimum_credentials.POSTGRES_HOST
-      : undefined,
+  const required: Record<
+    (typeof REQUIRED_POSTGRES_CREDENTIAL_KEYS)[number],
+    string | undefined
+  > = {
+    POSTGRES_HOST: maybeStripQuotes(
+      typeof minimum_credentials.POSTGRES_HOST === "string"
+        ? minimum_credentials.POSTGRES_HOST
+        : undefined,
+    ),
+    POSTGRES_DATABASE: maybeStripQuotes(
+      typeof minimum_credentials.POSTGRES_DATABASE === "string"
+        ? minimum_credentials.POSTGRES_DATABASE
+        : undefined,
+    ),
+    POSTGRES_USER: maybeStripQuotes(
+      typeof minimum_credentials.POSTGRES_USER === "string"
+        ? minimum_credentials.POSTGRES_USER
+        : undefined,
+    ),
+    POSTGRES_PASSWORD: maybeStripQuotes(
+      typeof minimum_credentials.POSTGRES_PASSWORD === "string"
+        ? minimum_credentials.POSTGRES_PASSWORD
+        : undefined,
+    ),
+  };
+
+  const missing = REQUIRED_POSTGRES_CREDENTIAL_KEYS.filter(
+    (key) => !required[key],
   );
-  if (!POSTGRES_HOST) {
-    throw new Error("POSTGRES_HOST is not set in environment variables!");
-  } else {
-    if (debug) {
-      console.log(
-        `[SchemaVaultsPostgresNeonProxyAdapter] Using database POSTGRES_HOST: "${POSTGRES_HOST}"`,
-      );
-    }
+  if (missing.length > 0) {
+    throw new MissingDatabaseCredentialsError(missing);
+  }
+
+  const POSTGRES_HOST = required.POSTGRES_HOST as string;
+  const POSTGRES_DATABASE = required.POSTGRES_DATABASE as string;
+  const POSTGRES_USER = required.POSTGRES_USER as string;
+  const POSTGRES_PASSWORD = required.POSTGRES_PASSWORD as string;
+
+  if (debug) {
+    console.log(
+      `[SchemaVaultsPostgresNeonProxyAdapter] Using database POSTGRES_HOST: "${POSTGRES_HOST}"`,
+    );
   }
 
   let POSTGRES_PORT: number = 5432;
@@ -87,37 +120,6 @@ function parseDatabaseCredentials(
   if (typeof POSTGRES_PORT !== "number" || isNaN(POSTGRES_PORT)) {
     throw new Error(
       "Failed to load POSTGRES_PORT from environment variables! NaN error!",
-    );
-  }
-
-  const POSTGRES_DATABASE = maybeStripQuotes(
-    typeof minimum_credentials.POSTGRES_DATABASE === "string"
-      ? minimum_credentials.POSTGRES_DATABASE
-      : undefined,
-  );
-  if (!POSTGRES_DATABASE) {
-    throw new Error(
-      "Failed to load database name from POSTGRES_DATABASE environment variable!",
-    );
-  }
-
-  const POSTGRES_USER = maybeStripQuotes(
-    typeof minimum_credentials.POSTGRES_USER === "string"
-      ? minimum_credentials.POSTGRES_USER
-      : undefined,
-  );
-  if (!POSTGRES_USER) {
-    throw new Error("POSTGRES_USER is not defined in environment variables!");
-  }
-
-  const POSTGRES_PASSWORD = maybeStripQuotes(
-    typeof minimum_credentials.POSTGRES_PASSWORD === "string"
-      ? minimum_credentials.POSTGRES_PASSWORD
-      : undefined,
-  );
-  if (!POSTGRES_PASSWORD) {
-    throw new Error(
-      "POSTGRES_PASSWORD is not defined in environment variables!",
     );
   }
 
