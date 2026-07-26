@@ -70,6 +70,10 @@ describe("CLI with missing environment variables", () => {
         expect(output).toContain(key);
       }
 
+      // Both ways of providing credentials are explained
+      expect(output).toMatch(/POSTGRES_URL\s+\(missing\)/);
+      expect(output).toMatch(/POSTGRES_HOST\s+\(missing\)/);
+
       // Actionable guidance instead of a raw stack trace
       expect(output).toContain("--env-file");
       expect(output).not.toContain("at parseDatabaseCredentials");
@@ -112,6 +116,7 @@ describe("CLI with missing environment variables", () => {
       expect(output).toMatch(/POSTGRES_DATABASE\s+\(missing\)/);
       expect(output).toMatch(/POSTGRES_USER\s+\(missing\)/);
       expect(output).toMatch(/POSTGRES_PASSWORD\s+\(missing\)/);
+      expect(output).toMatch(/POSTGRES_URL\s+\(missing\)/);
       // POSTGRES_HOST came from the env file, so it is reported as set
       expect(output).toMatch(/POSTGRES_HOST\s+\(set\)/);
     } finally {

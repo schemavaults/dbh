@@ -6,6 +6,7 @@ import { execSync, spawn } from "child_process";
 import createDbh from "@/create-dbh";
 import {
   MissingDatabaseCredentialsError,
+  POSTGRES_CREDENTIAL_COMPONENT_KEYS,
   REQUIRED_POSTGRES_CREDENTIAL_KEYS,
 } from "@/errors/MissingDatabaseCredentialsError";
 import { migrate, reverse } from "@/migrate";
@@ -98,22 +99,29 @@ async function createCliDbhOrExit(
     return await createDbh<object>(adapterType, opts);
   } catch (error) {
     if (error instanceof MissingDatabaseCredentialsError) {
+      const status = (key: (typeof REQUIRED_POSTGRES_CREDENTIAL_KEYS)[number]) =>
+        error.missing.includes(key) ? "(missing)" : "(set)";
       console.error(`Error: ${error.message}`);
       console.error("");
       console.error(
-        "The following environment variables are required to connect to the database:",
+        "Database credentials can be provided in either of two ways:",
       );
-      for (const key of REQUIRED_POSTGRES_CREDENTIAL_KEYS) {
-        const status = error.missing.includes(key) ? "(missing)" : "(set)";
-        console.error(`  ${key.padEnd(27)}${status}`);
+      console.error("");
+      console.error("  Option 1 — a full connection string:");
+      console.error(
+        `    POSTGRES_URL             ${status("POSTGRES_URL")}  e.g. postgresql://user:password@host:5432/database`,
+      );
+      console.error("");
+      console.error("  Option 2 — individual variables:");
+      for (const key of POSTGRES_CREDENTIAL_COMPONENT_KEYS) {
+        console.error(`    ${key.padEnd(25)}${status(key)}`);
       }
       console.error("");
-      console.error("Optional environment variables:");
-      console.error("  POSTGRES_PORT              (defaults to 5432)");
+      console.error("  Optional:");
       console.error(
-        "  POSTGRES_URL               (constructed from the variables above if unset)",
+        "    POSTGRES_PORT            (defaults to the port in POSTGRES_URL, or 5432)",
       );
-      console.error("  POSTGRES_URL_NON_POOLING");
+      console.error("    POSTGRES_URL_NON_POOLING");
       console.error("");
       if (envFilePath) {
         console.error(
