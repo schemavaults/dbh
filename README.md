@@ -20,7 +20,7 @@ Ensure that you have both `postgres` and a `postgres-ws-proxy` containers runnin
 
 You'll likely want to replace the `build:` sections for the services in the e2e test example `.yml` file with `image:`. For example, use `image: postgres:17.7` for the `postgres` service. For the proxy, you can pull the docker image from `ghcr.io/schemavaults/dbh/postgres-ws-proxy`; use the version number equal to your `@schemavaults/dbh` npm package installation:
 ```md
-# NPM Package: @schemavaults/dbh@0.12.0 => ghcr.io/schemavaults/dbh/postgres-ws-proxy:0.12.0
+# NPM Package: @schemavaults/dbh@0.13.0 => ghcr.io/schemavaults/dbh/postgres-ws-proxy:0.13.0
 ```
 
 ### In your application server code
@@ -104,20 +104,34 @@ Note that `createDbh()` has no default adapter: if no adapter type is passed and
 
 ## Required Environment Variables
 
-Ensure that the following environment variables are defined:
+Database credentials can be supplied in either of two ways.
+
+**Option 1 — a full connection string.** The host, database, user, password, and port are derived from it:
 ```bash
+POSTGRES_URL="postgresql://user:password@host:5432/database"
+```
+
+**Option 2 — the individual variables.** `POSTGRES_URL` is constructed from these:
+```bash
+POSTGRES_HOST=""
+POSTGRES_DATABASE=""
 POSTGRES_USER=""
 POSTGRES_PASSWORD=""
-POSTGRES_URL=""
-POSTGRES_URL_NON_POOLING=""
-POSTGRES_HOST=""
-POSTGRES_PORT="5432"
-POSTGRES_DATABASE=""
 ```
+
+The two can be mixed: any variable set individually takes precedence over the corresponding component of `POSTGRES_URL`, and components absent from the URL are filled in from the individual variables.
+
+If neither option is satisfied, the adapter throws a `MissingDatabaseCredentialsError` listing every unresolved variable, and the CLI prints the same information and exits non-zero.
 
 ### Optional Environment Variables
 
 ```bash
+# Connection port; defaults to the port in POSTGRES_URL, or 5432
+POSTGRES_PORT="5432"
+
+# Direct (non-pooled) connection string
+POSTGRES_URL_NON_POOLING=""
+
 # Which database adapter to use when one is not explicitly selected
 # (via the CLI's --adapter flag or createDbh()'s adapter_type argument):
 #   "postgres" | "postgres-neon-proxy"
