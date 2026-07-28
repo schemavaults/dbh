@@ -23,6 +23,17 @@ describe("SchemaVaultsPostgresAdapter", () => {
     expect(dbh).toBeInstanceOf(SchemaVaultsPostgresAdapter);
   });
 
+  test("should initialize a SchemaVaultsPostgresAdapter instance with only a POSTGRES_URL credential", () => {
+    const dbh = new SchemaVaultsPostgresAdapter({
+      environment: "test",
+      credentials: {
+        POSTGRES_URL:
+          "postgresql://test_user:test_password@localhost:5432/test_db",
+      },
+    });
+    expect(dbh).toBeInstanceOf(SchemaVaultsPostgresAdapter);
+  });
+
   test("should initialize a SchemaVaultsPostgresAdapter instance via createDbh without an error", async () => {
     await using dbh = await createDbh("postgres", {
       environment: "test",

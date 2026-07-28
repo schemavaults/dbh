@@ -11,6 +11,19 @@ export {
 export type { SchemaVaultsDbhAdapterType } from "@/types/SchemaVaultsDbhAdapterType";
 export { getDbhAdapterTypeFromEnv } from "@/utils/getDbhAdapterTypeFromEnv";
 
+// Error thrown when the provided credentials (credentials option or env vars)
+// are insufficient to connect — i.e. neither POSTGRES_URL nor the full set of
+// component variables is available; lists every unresolved key
+export {
+  MissingDatabaseCredentialsError,
+  POSTGRES_CREDENTIAL_COMPONENT_KEYS,
+  REQUIRED_POSTGRES_CREDENTIAL_KEYS,
+} from "@/errors/MissingDatabaseCredentialsError";
+export type {
+  PostgresCredentialComponentKey,
+  RequiredPostgresCredentialKey,
+} from "@/errors/MissingDatabaseCredentialsError";
+
 // Postgres Neon Proxy Adapter (for use in serverless environments)
 export { SchemaVaultsPostgresNeonProxyAdapter } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
 export type {

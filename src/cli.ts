@@ -4,7 +4,13 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import { execSync, spawn } from "child_process";
 import createDbh from "@/create-dbh";
+import {
+  MissingDatabaseCredentialsError,
+  POSTGRES_CREDENTIAL_COMPONENT_KEYS,
+  REQUIRED_POSTGRES_CREDENTIAL_KEYS,
+} from "@/errors/MissingDatabaseCredentialsError";
 import { migrate, reverse } from "@/migrate";
+import type { IDatabaseHandler } from "@/types/IDatabaseHandler";
 import type { SchemaVaultsAppEnvironment } from "@/types/SchemaVaultsAppEnvironment";
 import {
   isValidDbhAdapterType,
@@ -62,6 +68,80 @@ function resolveCliAdapterType(
   return adapterFromEnv ?? "postgres-neon-proxy";
 }
 
+/**
+ * Load an env file for a CLI command, exiting with a clean error message
+ * (instead of an unhandled stack trace) if it cannot be read.
+ */
+function loadCliEnvFileOrExit(envFilePath: string): void {
+  try {
+    loadEnvFile(envFilePath);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+}
+
+/**
+ * Construct the database adapter for a CLI command. On failure, print a
+ * clean, actionable error message (no stack trace) and exit. When required
+ * environment variables are missing, every missing variable is listed along
+ * with how to provide it.
+ */
+async function createCliDbhOrExit(
+  adapterType: SchemaVaultsDbhAdapterType,
+  opts: {
+    environment: SchemaVaultsAppEnvironment;
+    wsProxyUrl?: string;
+  },
+  envFilePath: string | undefined,
+): Promise<IDatabaseHandler<object>> {
+  try {
+    return await createDbh<object>(adapterType, opts);
+  } catch (error) {
+    if (error instanceof MissingDatabaseCredentialsError) {
+      const status = (key: (typeof REQUIRED_POSTGRES_CREDENTIAL_KEYS)[number]) =>
+        error.missing.includes(key) ? "(missing)" : "(set)";
+      console.error(`Error: ${error.message}`);
+      console.error("");
+      console.error(
+        "Database credentials can be provided in either of two ways:",
+      );
+      console.error("");
+      console.error("  Option 1 — a full connection string:");
+      console.error(
+        `    POSTGRES_URL             ${status("POSTGRES_URL")}  e.g. postgresql://user:password@host:5432/database`,
+      );
+      console.error("");
+      console.error("  Option 2 — individual variables:");
+      for (const key of POSTGRES_CREDENTIAL_COMPONENT_KEYS) {
+        console.error(`    ${key.padEnd(25)}${status(key)}`);
+      }
+      console.error("");
+      console.error("  Optional:");
+      console.error(
+        "    POSTGRES_PORT            (defaults to the port in POSTGRES_URL, or 5432)",
+      );
+      console.error("    POSTGRES_URL_NON_POOLING");
+      console.error("");
+      if (envFilePath) {
+        console.error(
+          `Add the missing variable(s) to '${envFilePath}' or set them in your environment, then retry.`,
+        );
+      } else {
+        console.error(
+          "Set them in your environment, or load them from a file with '--env-file <path>', then retry.",
+        );
+      }
+    } else {
+      console.error(
+        `Failed to initialize the '${adapterType}' database adapter:`,
+      );
+      console.error(error instanceof Error ? error.message : String(error));
+    }
+    process.exit(1);
+  }
+}
+
 dbhCli
   .command("migrate")
   .description(
@@ -88,7 +168,7 @@ dbhCli
       },
     ) => {
       if (opts.envFile) {
-        loadEnvFile(opts.envFile);
+        loadCliEnvFileOrExit(opts.envFile);
       }
 
       const adapterType = resolveCliAdapterType(opts.adapter);
@@ -99,10 +179,14 @@ dbhCli
       }
 
       const resolvedFolder = path.resolve(folder);
-      const adapter = await createDbh<object>(adapterType, {
-        environment: opts.environment as SchemaVaultsAppEnvironment,
-        wsProxyUrl: opts.wsProxyUrl,
-      });
+      const adapter = await createCliDbhOrExit(
+        adapterType,
+        {
+          environment: opts.environment as SchemaVaultsAppEnvironment,
+          wsProxyUrl: opts.wsProxyUrl,
+        },
+        opts.envFile,
+      );
 
       try {
         const results = await migrate({
@@ -151,7 +235,7 @@ dbhCli
       },
     ) => {
       if (opts.envFile) {
-        loadEnvFile(opts.envFile);
+        loadCliEnvFileOrExit(opts.envFile);
       }
 
       const adapterType = resolveCliAdapterType(opts.adapter);
@@ -162,10 +246,14 @@ dbhCli
       }
 
       const resolvedFolder = path.resolve(folder);
-      const adapter = await createDbh<object>(adapterType, {
-        environment: opts.environment as SchemaVaultsAppEnvironment,
-        wsProxyUrl: opts.wsProxyUrl,
-      });
+      const adapter = await createCliDbhOrExit(
+        adapterType,
+        {
+          environment: opts.environment as SchemaVaultsAppEnvironment,
+          wsProxyUrl: opts.wsProxyUrl,
+        },
+        opts.envFile,
+      );
 
       try {
         const results = await reverse({

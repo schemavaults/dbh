@@ -1,8 +1,8 @@
-import type { BaseInitializablePostgresDatabaseCredentials } from "@/types/PostgresDatabaseCredentials";
+import type { PostgresDatabaseCredentials } from "@/types/PostgresDatabaseCredentials";
 
 function buildPostgresUrl(
   opts: Pick<
-    BaseInitializablePostgresDatabaseCredentials,
+    PostgresDatabaseCredentials,
     | "POSTGRES_HOST"
     | "POSTGRES_PORT"
     | "POSTGRES_USER"
