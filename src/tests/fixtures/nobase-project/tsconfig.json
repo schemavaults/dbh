@@ -1,0 +1,10 @@
+{
+  // No baseUrl and non-"./" targets on purpose: tsc accepts this shape
+  // (paths resolve relative to this file), but Bun's built-in tsconfig
+  // support rejects it — so it exercises the virtual-module fallback.
+  "compilerOptions": {
+    "paths": {
+      "$nobase/*": ["src/*"]
+    }
+  }
+}

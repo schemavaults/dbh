@@ -1,0 +1,9 @@
+{
+  /* Base config: declares the aliases inherited by tsconfig.json. */
+  "compilerOptions": {
+    "baseUrl": "./base-root",
+    "paths": {
+      "#chain/*": ["./modules/*"],
+    },
+  },
+}

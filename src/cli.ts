@@ -365,18 +365,32 @@ dbhCli
     "--duplicates-as-warnings",
     "Report duplicate migration numbers as warnings instead of errors",
   )
+  .option(
+    "--tsconfig <path>",
+    "Path to the tsconfig.json declaring the compilerOptions.paths aliases used by migration imports (default: discovered by walking up from the migrations directory)",
+  )
   .action(
-    async (folder: string, opts: { duplicatesAsWarnings?: boolean }) => {
+    async (
+      folder: string,
+      opts: { duplicatesAsWarnings?: boolean; tsconfig?: string },
+    ) => {
       const resolvedFolder = path.resolve(folder);
 
       let result;
       try {
         result = await validateMigrationDirectory(resolvedFolder, {
           duplicatesAsWarnings: opts.duplicatesAsWarnings,
+          tsconfigPath: opts.tsconfig,
         });
       } catch (error) {
         console.error("Failed to validate migration directory:", error);
         process.exit(1);
+      }
+
+      if (result.tsconfigPath) {
+        console.log(
+          `Using tsconfig path aliases from: ${result.tsconfigPath}`,
+        );
       }
 
       for (const issue of result.issues) {

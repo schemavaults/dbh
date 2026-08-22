@@ -54,6 +54,21 @@ bunx @schemavaults/dbh validate-migration-directory ./src/db/migrations
 bunx @schemavaults/dbh validate-migration-directory ./src/db/migrations --duplicates-as-warnings
 ```
 
+Migration sources that import through tsconfig path aliases (e.g.
+`import { sql } from "@/sql"`) are supported: validation discovers the nearest
+`tsconfig.json` declaring `compilerOptions.paths` (walking up from the
+migrations directory, following `extends` chains) and applies those aliases
+when importing each migration module. Point at a specific config with
+`--tsconfig`:
+
+```bash
+bunx @schemavaults/dbh validate-migration-directory ./src/db/migrations --tsconfig ./tsconfig.json
+```
+
+Alias-aware validation works under Bun and under Node.js >= 22.15 (Node.js
+also needs >= 22.18 / >= 23.6 to import TypeScript migration sources at all);
+on older Node.js versions a warning is reported and aliased imports may fail.
+
 #### Build example database migrations with the CLI
 ```bash
 mkdir ./tests/tmp

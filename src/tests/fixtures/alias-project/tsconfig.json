@@ -1,0 +1,11 @@
+{
+  // Comment and trailing commas below are intentional: tsconfig.json is JSONC,
+  // and the alias loader must tolerate both.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "$fixture/sql": ["./src/db/sql.ts"],
+      "$fixture/*": ["./src/*"],
+    },
+  },
+}
