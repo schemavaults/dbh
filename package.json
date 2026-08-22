@@ -1,6 +1,6 @@
 {
   "name": "@schemavaults/dbh",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Easily connect to PostgresDB from serverless environment",
   "license": "MIT",
   "private": false,
