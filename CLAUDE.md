@@ -31,7 +31,7 @@ The package has two export entrypoints: `.` (adapter + sql + types), `./sql` (Ky
 
 ## Local Dev Environment
 
-- Runtime/package manager: **Bun** (v1.3.6)
+- Runtime/package manager: **Bun** (v1.4.0)
 - TypeScript with path alias `@/*` → `src/*` (resolved by tsc-alias at build time)
 - E2E tests run inside Docker containers (postgres:17.7 + a Go-based WS proxy on port 5433)
 

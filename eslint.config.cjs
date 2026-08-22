@@ -51,6 +51,14 @@ module.exports = [
 
   // Ignore patterns
   {
-    ignores: ["dist/**", "node_modules/**", "*.config.js", "*.config.cjs"],
+    ignores: [
+      "dist/**",
+      "node_modules/**",
+      "*.config.js",
+      "*.config.cjs",
+      // Fixture projects have their own tsconfigs and use aliases the root
+      // tsconfig doesn't declare, so type-aware linting can't parse them.
+      "src/tests/fixtures/**",
+    ],
   },
 ];

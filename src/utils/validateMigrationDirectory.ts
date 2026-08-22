@@ -1,6 +1,16 @@
 import fs from "fs";
 import path from "path";
 import { pathToFileURL } from "url";
+import {
+  isTsconfigAliasResolutionSupported,
+  withTsconfigAliasResolution,
+  type TsconfigAliasResolutionScope,
+} from "@/utils/tsconfigAliasImportHooks";
+import {
+  findTsconfigPathAliases,
+  loadTsconfigPathAliases,
+  type TsconfigPathAliases,
+} from "@/utils/tsconfigPathAliases";
 
 /**
  * Extensions that are treated as migration modules. `.d.ts` declaration files
@@ -34,6 +44,13 @@ export interface ValidateMigrationDirectoryOptions {
    * @default false
    */
   duplicatesAsWarnings?: boolean;
+  /**
+   * Path to the tsconfig.json declaring the `compilerOptions.paths` aliases
+   * that migration files import through (e.g. `@/sql`). When omitted, the
+   * nearest tsconfig.json declaring aliases is discovered by walking up from
+   * the migration directory.
+   */
+  tsconfigPath?: string;
 }
 
 export interface ValidateMigrationDirectoryResult {
@@ -44,6 +61,11 @@ export interface ValidateMigrationDirectoryResult {
   /** The migration file names that were considered (relative to `directory`). */
   migrationFiles: string[];
   issues: MigrationValidationIssue[];
+  /**
+   * The tsconfig.json whose `compilerOptions.paths` aliases were applied when
+   * importing migration modules, if one was provided or discovered.
+   */
+  tsconfigPath?: string;
 }
 
 function isMigrationFile(fileName: string): boolean {
@@ -156,41 +178,90 @@ export async function validateMigrationDirectory(
     }
   }
 
-  // 4) Every module must export an up() and down() function.
-  for (const file of migrationFiles) {
-    const fullPath = path.join(resolved, file);
-    let mod: Record<string, unknown>;
+  // Migration sources may import through tsconfig path aliases (e.g.
+  // `import { sql } from "@/sql"`), which the runtime's module resolver
+  // knows nothing about. Load the consumer project's aliases so the dynamic
+  // imports below can resolve them (see tsconfigAliasImportHooks).
+  let aliases: TsconfigPathAliases | undefined;
+  if (options.tsconfigPath) {
+    const explicitTsconfigPath = path.resolve(options.tsconfigPath);
     try {
-      mod = (await import(pathToFileURL(fullPath).href)) as Record<
-        string,
-        unknown
-      >;
+      aliases = loadTsconfigPathAliases(explicitTsconfigPath);
+      if (!aliases) {
+        issues.push({
+          level: "warning",
+          message: `No compilerOptions.paths aliases found in tsconfig: ${explicitTsconfigPath}`,
+        });
+      }
     } catch (error) {
       issues.push({
         level: "error",
-        file,
-        message: `Failed to import migration module '${file}': ${
+        message: `Failed to load tsconfig '${explicitTsconfigPath}': ${
           error instanceof Error ? error.message : String(error)
         }`,
       });
-      continue;
     }
-
-    if (typeof mod.up !== "function") {
-      issues.push({
-        level: "error",
-        file,
-        message: `Migration '${file}' does not export an up() function`,
-      });
-    }
-    if (typeof mod.down !== "function") {
-      issues.push({
-        level: "error",
-        file,
-        message: `Migration '${file}' does not export a down() function`,
-      });
-    }
+  } else {
+    aliases = findTsconfigPathAliases(resolved);
   }
+
+  if (aliases && !isTsconfigAliasResolutionSupported()) {
+    issues.push({
+      level: "warning",
+      message: `tsconfig path aliases from '${aliases.tsconfigPath}' cannot be applied on this runtime (requires Bun, or Node.js >= 22.15); imports of aliased modules may fail`,
+    });
+  }
+
+  const aliasScope: TsconfigAliasResolutionScope | undefined = aliases
+    ? {
+        aliases,
+        migrationDirectory: resolved,
+        entryFiles: migrationFiles.map((file) => path.join(resolved, file)),
+      }
+    : undefined;
+
+  // 4) Every module must export an up() and down() function.
+  await withTsconfigAliasResolution(aliasScope, async () => {
+    for (const file of migrationFiles) {
+      const fullPath = path.join(resolved, file);
+      let mod: Record<string, unknown>;
+      try {
+        mod = (await import(pathToFileURL(fullPath).href)) as Record<
+          string,
+          unknown
+        >;
+      } catch (error) {
+        let message = `Failed to import migration module '${file}': ${
+          error instanceof Error ? error.message : String(error)
+        }`;
+        const isModuleNotFound =
+          (error instanceof Error &&
+            (error as { code?: string }).code === "ERR_MODULE_NOT_FOUND") ||
+          /cannot find (package|module)/i.test(message);
+        if (isModuleNotFound && !aliases) {
+          message +=
+            " (If this migration imports through tsconfig path aliases, no tsconfig.json declaring compilerOptions.paths was found above the migration directory — pass one explicitly via the 'tsconfigPath' option / CLI '--tsconfig <path>'.)";
+        }
+        issues.push({ level: "error", file, message });
+        continue;
+      }
+
+      if (typeof mod.up !== "function") {
+        issues.push({
+          level: "error",
+          file,
+          message: `Migration '${file}' does not export an up() function`,
+        });
+      }
+      if (typeof mod.down !== "function") {
+        issues.push({
+          level: "error",
+          file,
+          message: `Migration '${file}' does not export a down() function`,
+        });
+      }
+    }
+  });
 
   const ok = !issues.some((issue) => issue.level === "error");
   return {
@@ -198,6 +269,7 @@ export async function validateMigrationDirectory(
     directory: resolved,
     migrationFiles,
     issues,
+    tsconfigPath: aliases?.tsconfigPath,
   };
 }
 

@@ -160,6 +160,13 @@ It reports each problem with an `[ERROR]`/`[WARN]` prefix:
 
 Treat duplicate numbers as warnings (non-fatal) with `--duplicates-as-warnings`.
 
+Migrations importing through tsconfig path aliases (like `@/sql` from the
+one-time setup) validate correctly: the command discovers the nearest
+`tsconfig.json` declaring `compilerOptions.paths` by walking up from the
+migrations directory (following `extends`), and applies those aliases when
+importing each module. Use `--tsconfig <path>` to point at a specific config
+instead of relying on discovery.
+
 ## Building migrations
 
 TypeScript migrations must be compiled to JavaScript before they're applied
