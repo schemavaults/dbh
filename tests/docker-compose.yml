@@ -43,7 +43,8 @@ services:
       context: ..
       dockerfile: tests/Dockerfile
       args:
-        BUN_VERSION: 1.4.0
+        # Set from package.json's packageManager by run_e2e_tests.sh / run_cli_e2e_tests.sh
+        BUN_VERSION: ${BUN_VERSION:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -61,7 +62,8 @@ services:
       context: ..
       dockerfile: tests/Dockerfile
       args:
-        BUN_VERSION: 1.4.0
+        # Set from package.json's packageManager by run_e2e_tests.sh / run_cli_e2e_tests.sh
+        BUN_VERSION: ${BUN_VERSION:-}
     depends_on:
       postgres:
         condition: service_healthy

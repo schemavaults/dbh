@@ -1,3 +1,5 @@
+import type { PostgresTlsEnvironmentVariables } from "@/types/PostgresTlsConfig";
+
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
@@ -29,6 +31,11 @@ export interface PostgresDatabaseCredentials {
  * derived) OR all of `POSTGRES_HOST`, `POSTGRES_DATABASE`, `POSTGRES_USER`,
  * and `POSTGRES_PASSWORD`, and throws a `MissingDatabaseCredentialsError`
  * listing every unresolved key otherwise.
+ *
+ * The optional TLS keys (`POSTGRES_TLS_MODE`, `POSTGRES_CA_CERTIFICATES`,
+ * `POSTGRES_CLIENT_CERTIFICATE`, `POSTGRES_CLIENT_KEY`) are read from the same
+ * object; see {@link PostgresTlsEnvironmentVariables}.
  */
 export interface BaseInitializablePostgresDatabaseCredentials
-  extends Partial<PostgresDatabaseCredentials> {}
+  extends Partial<PostgresDatabaseCredentials>,
+    PostgresTlsEnvironmentVariables {}

@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { spawn } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
 import { REQUIRED_POSTGRES_CREDENTIAL_KEYS } from "@/errors/MissingDatabaseCredentialsError";
+import { createTlsFixtures } from "./helpers/tlsFixtures";
 
 const repoRoot = path.resolve(__dirname, "../..");
 const migrationFolder = path.resolve(__dirname, "./example-migrations");
@@ -16,11 +17,16 @@ const POSTGRES_ENV_VARS = [
   "POSTGRES_HOST",
   "POSTGRES_PORT",
   "POSTGRES_DATABASE",
+  "POSTGRES_TLS_MODE",
+  "POSTGRES_CA_CERTIFICATES",
+  "POSTGRES_CLIENT_CERTIFICATE",
+  "POSTGRES_CLIENT_KEY",
 ];
 
 /** Run the CLI with all POSTGRES_* variables scrubbed from the environment. */
 function runCliWithoutPostgresEnv(
   args: string[],
+  extraEnv: Record<string, string> = {},
 ): Promise<{ code: number; output: string }> {
   // The ProcessEnv augmentation in PostgresDatabaseCredentials.ts marks the
   // POSTGRES_* variables as required, so scrubbing them needs a widened type.
@@ -28,6 +34,7 @@ function runCliWithoutPostgresEnv(
   for (const key of POSTGRES_ENV_VARS) {
     delete env[key];
   }
+  Object.assign(env, extraEnv);
 
   return new Promise((resolve, reject) => {
     const child = spawn("bun", ["run", "src/cli.ts", ...args], {
@@ -123,4 +130,51 @@ describe("CLI with missing environment variables", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+});
+
+describe("CLI with invalid TLS settings", () => {
+  const POSTGRES_URL = "postgresql://user:password@localhost:5432/database";
+  const tlsFixtures = createTlsFixtures();
+  afterAll(() => tlsFixtures.cleanup());
+
+  for (const [name, extraEnv, expected] of [
+    [
+      "an invalid POSTGRES_TLS_MODE",
+      { POSTGRES_URL, POSTGRES_TLS_MODE: "sometimes" },
+      "Invalid POSTGRES_TLS_MODE 'sometimes'",
+    ],
+    [
+      "an unreadable POSTGRES_CA_CERTIFICATES file",
+      { POSTGRES_URL, POSTGRES_CA_CERTIFICATES: "/nonexistent/ca.pem" },
+      "/nonexistent/ca.pem",
+    ],
+    [
+      "a client certificate without its key",
+      {
+        POSTGRES_URL,
+        POSTGRES_CLIENT_CERTIFICATE: tlsFixtures.path("client.crt"),
+      },
+      "must be provided together",
+    ],
+  ] as const) {
+    test(`'migrate' should fail gracefully on ${name}`, async () => {
+      const { code, output } = await runCliWithoutPostgresEnv(
+        ["migrate", migrationFolder, "-e", "test", "--adapter", "postgres"],
+        extraEnv,
+      );
+
+      expect(code).toBe(1);
+      expect(output).toContain(expected);
+      // The TLS variables are explained
+      for (const key of [
+        "POSTGRES_TLS_MODE",
+        "POSTGRES_CA_CERTIFICATES",
+        "POSTGRES_CLIENT_CERTIFICATE",
+        "POSTGRES_CLIENT_KEY",
+      ]) {
+        expect(output).toContain(key);
+      }
+      expect(output).not.toContain("at resolveDatabaseTlsConfig");
+    });
+  }
 });

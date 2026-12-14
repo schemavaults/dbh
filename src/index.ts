@@ -24,6 +24,24 @@ export type {
   RequiredPostgresCredentialKey,
 } from "@/errors/MissingDatabaseCredentialsError";
 
+// TLS configuration: modes (libpq sslmode semantics), the environment
+// variables / credentials keys that configure TLS, and the programmatic `tls`
+// adapter option. DatabaseTlsConfigurationError is thrown when the TLS
+// settings are invalid or cannot be applied.
+export {
+  isValidPostgresTlsMode,
+  POSTGRES_TLS_ENV_VARS,
+  POSTGRES_TLS_MODES,
+} from "@/types/PostgresTlsConfig";
+export type {
+  PostgresTlsEnvironmentVariables,
+  PostgresTlsEnvVar,
+  PostgresTlsMode,
+  PostgresTlsOptions,
+  PostgresTlsPemSource,
+} from "@/types/PostgresTlsConfig";
+export { DatabaseTlsConfigurationError } from "@/errors/DatabaseTlsConfigurationError";
+
 // Postgres Neon Proxy Adapter (for use in serverless environments)
 export { SchemaVaultsPostgresNeonProxyAdapter } from "@/adapters/schemavaults-postgres-neon-proxy-adapter";
 export type {

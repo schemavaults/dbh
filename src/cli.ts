@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import { createRequire } from "module";
 import { execSync, spawn } from "child_process";
 import createDbh from "@/create-dbh";
+import { DatabaseTlsConfigurationError } from "@/errors/DatabaseTlsConfigurationError";
 import {
   MissingDatabaseCredentialsError,
   POSTGRES_CREDENTIAL_COMPONENT_KEYS,
@@ -11,6 +12,7 @@ import {
 } from "@/errors/MissingDatabaseCredentialsError";
 import { migrate, reverse } from "@/migrate";
 import type { IDatabaseHandler } from "@/types/IDatabaseHandler";
+import { POSTGRES_TLS_MODES } from "@/types/PostgresTlsConfig";
 import type { SchemaVaultsAppEnvironment } from "@/types/SchemaVaultsAppEnvironment";
 import {
   isValidDbhAdapterType,
@@ -122,6 +124,9 @@ async function createCliDbhOrExit(
         "    POSTGRES_PORT            (defaults to the port in POSTGRES_URL, or 5432)",
       );
       console.error("    POSTGRES_URL_NON_POOLING");
+      console.error(
+        "    POSTGRES_TLS_MODE, POSTGRES_CA_CERTIFICATES, POSTGRES_CLIENT_CERTIFICATE, POSTGRES_CLIENT_KEY",
+      );
       console.error("");
       if (envFilePath) {
         console.error(
@@ -130,6 +135,31 @@ async function createCliDbhOrExit(
       } else {
         console.error(
           "Set them in your environment, or load them from a file with '--env-file <path>', then retry.",
+        );
+      }
+    } else if (error instanceof DatabaseTlsConfigurationError) {
+      console.error(`Error: ${error.message}`);
+      console.error("");
+      console.error("TLS is configured with these optional variables:");
+      console.error(
+        `    POSTGRES_TLS_MODE            ${POSTGRES_TLS_MODES.join(" | ")} (default: verify-full when a certificate is set)`,
+      );
+      console.error(
+        "    POSTGRES_CA_CERTIFICATES     trusted CA certificate(s)",
+      );
+      console.error(
+        "    POSTGRES_CLIENT_CERTIFICATE  client certificate, for mutual TLS (with POSTGRES_CLIENT_KEY)",
+      );
+      console.error(
+        "    POSTGRES_CLIENT_KEY          unencrypted client private key, for mutual TLS",
+      );
+      console.error(
+        "Certificates and keys may be PEM text (newlines may be escaped as \\n), base64-encoded PEM, or a path to a PEM file.",
+      );
+      if (error.setting === "webSocketConstructor") {
+        console.error("");
+        console.error(
+          "Hint: run the CLI under Bun (e.g. 'bunx --bun @schemavaults/dbh ...'), or use '--adapter postgres'.",
         );
       }
     } else {
