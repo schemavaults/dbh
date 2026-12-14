@@ -3,6 +3,8 @@
 
 import type { IDatabaseHandler } from "@/types/IDatabaseHandler";
 import parsePort from "@/utils/parsePort";
+import buildTlsConnectionOptions from "@/utils/buildTlsConnectionOptions";
+import { stripTlsParamsFromPostgresUrl } from "@/utils/postgresUrlTlsParams";
 import type { IAbstractSchemaVaultsDbhAdapterConstructorOpts } from "@/adapters/abstract-schemavaults-dbh-adapter";
 import AbstractSchemaVaultsDbhAdapter from "@/adapters/abstract-schemavaults-dbh-adapter";
 import {
@@ -23,6 +25,7 @@ export class SchemaVaultsPostgresAdapter<KyselyTablesType extends object>
 {
   protected initializeDbDialect(): Dialect {
     const credentials = this.credentials;
+    const tls = this.tls;
     const postgres_dialect_conig: PostgresDialectConfig = {
       pool: async () =>
         new Pool({
@@ -31,7 +34,19 @@ export class SchemaVaultsPostgresAdapter<KyselyTablesType extends object>
           user: credentials.POSTGRES_USER satisfies string,
           password: credentials.POSTGRES_PASSWORD satisfies string,
           port: parsePort(credentials.POSTGRES_PORT) satisfies number,
-          connectionString: credentials.POSTGRES_URL satisfies string,
+          ...(tls
+            ? {
+                ssl: buildTlsConnectionOptions(tls),
+                // pg lets TLS parameters in the connection string (e.g.
+                // ?sslmode=require) override the `ssl` option wholesale, so
+                // remove them; resolveDatabaseTlsConfig already honored them.
+                connectionString: stripTlsParamsFromPostgresUrl(
+                  credentials.POSTGRES_URL,
+                ),
+              }
+            : {
+                connectionString: credentials.POSTGRES_URL satisfies string,
+              }),
         }),
     };
 

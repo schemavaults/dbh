@@ -157,6 +157,78 @@ SCHEMAVAULTS_DBH_ADAPTER=""
 SCHEMAVAULTS_DBH_DEBUG=""
 ```
 
+### TLS / CA certificates
+
+TLS is configured with four optional variables, read when the database handle is initialized:
+
+```bash
+# TLS mode: "disable" | "require" | "verify-ca" | "verify-full"
+# (defaults to "verify-full" once any certificate below is set)
+POSTGRES_TLS_MODE="verify-full"
+
+# Trusted CA certificate(s): one or more PEM certificates (e.g. your provider's CA bundle)
+POSTGRES_CA_CERTIFICATES="./certs/ca-bundle.pem"
+
+# Client certificate and unencrypted private key, for mutual TLS (set both or neither)
+POSTGRES_CLIENT_CERTIFICATE=""
+POSTGRES_CLIENT_KEY=""
+```
+
+Each certificate or key value may be:
+
+- a **path** to a PEM file (needs a runtime with filesystem access);
+- **PEM text**, either multi-line or on one line with newlines escaped as `\n` (convenient in `.env` files and secret managers);
+- **base64-encoded** PEM text.
+
+The modes follow [libpq's `sslmode`](https://www.postgresql.org/docs/current/libpq-ssl.html#LIBPQ-SSL-PROTECTION):
+
+| Mode | Encrypted | Server certificate verified against | Hostname checked |
+| --- | --- | --- | --- |
+| `disable` | no | — | — |
+| `require` | yes | nothing; or `POSTGRES_CA_CERTIFICATES` when set (then same as `verify-ca`) | no |
+| `verify-ca` | yes | `POSTGRES_CA_CERTIFICATES` (required) | no |
+| `verify-full` | yes | `POSTGRES_CA_CERTIFICATES`, or the runtime's default trust store | yes |
+
+libpq's `allow` and `prefer` are not supported, because the drivers cannot fall back to an unencrypted connection.
+
+In code, pass the same settings as the `tls` option. Each field overrides its environment variable:
+
+```ts
+import createDbh from "@schemavaults/dbh/create-dbh";
+
+await using dbh = await createDbh("postgres", {
+  environment: "production",
+  tls: {
+    mode: "verify-full",
+    caCertificates: [process.env.RDS_CA_BUNDLE!, "./certs/internal-ca.pem"],
+    clientCertificate: "./certs/client.crt",
+    clientKey: "./certs/client.key",
+  },
+});
+```
+
+TLS settings come from the same place as the credentials: the `credentials` option when it is passed (it accepts the `POSTGRES_TLS_MODE`, `POSTGRES_CA_CERTIFICATES`, `POSTGRES_CLIENT_CERTIFICATE` and `POSTGRES_CLIENT_KEY` keys), otherwise environment variables. An invalid setting fails initialization with a `DatabaseTlsConfigurationError` that names the setting. The CLI reports it and exits non-zero.
+
+**Interaction with `POSTGRES_URL`.** When any of the settings above is given, they take over TLS from the connection string's `sslmode`, `sslrootcert`, `sslcert` and `sslkey` parameters, which become fallbacks for settings you have not set. A URL `sslmode` of `require` (the default in most hosting providers' connection strings), `prefer` or `allow` is read as `verify-full`, so adding a CA certificate never turns the hostname check off. Set `POSTGRES_TLS_MODE` to choose a weaker mode explicitly. With none of the settings given, TLS is left to the drivers exactly as in previous versions.
+
+**`postgres-neon-proxy` adapter.** Here TLS secures the WebSocket connection to the proxy (`wss://`), and the driver disables TLS inside the tunnel. With TLS settings present, `disable` selects `ws://` and every other mode `wss://`, in any environment. Without them, `wss://` is used in `production` only, as before. Custom CA or client certificates, `require` and `verify-ca` must be passed to the WebSocket implementation:
+
+- **Bun**: works out of the box. Skipping the hostname check (`verify-ca`, or `require` with CA certificates) needs Bun >= 1.4.4. Older versions' `WebSocket` always checks it, so on them the proxy's certificate must also match its hostname, and the adapter warns about it.
+- **Node.js**: its built-in `WebSocket` cannot take TLS options, so the adapter throws rather than silently ignoring them. Pass the [`ws`](https://www.npmjs.com/package/ws) package instead, either as the `webSocketConstructor` option or by setting `neonConfig.webSocketConstructor`:
+
+  ```ts
+  import { WebSocket } from "ws";
+
+  await using dbh = await createDbh("postgres-neon-proxy", {
+    environment: "production",
+    webSocketConstructor: WebSocket,
+  });
+  ```
+
+  To run the CLI's `migrate`/`reverse` this way, run it under Bun (`bunx --bun @schemavaults/dbh ...`), or use `--adapter postgres`.
+
+The Neon driver keeps its WebSocket settings in process-wide state. Processes that talk to several databases through this adapter at the same time should give them the same TLS settings.
+
 ## Examples / Integration Tests
 
 See the [`tests` docker-compose.yml](./tests/docker-compose.yml) file for an example of:
