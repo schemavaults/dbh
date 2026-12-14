@@ -1,5 +1,9 @@
 # @schemavaults/dbh
 
+[![npm version](https://img.shields.io/npm/v/@schemavaults/dbh?logo=npm)](https://www.npmjs.com/package/@schemavaults/dbh)
+
+Published on npm as [`@schemavaults/dbh`](https://www.npmjs.com/package/@schemavaults/dbh).
+
 ## About
 
 This package makes it easy to connect to a Postgres instance and run queries using the 'Kysely' type-safe query builder-- whether it's a local Postgres container or a serverless [Neon](https://neon.com/)-hosted Postgres container.
@@ -20,7 +24,7 @@ Ensure that you have both `postgres` and a `postgres-ws-proxy` containers runnin
 
 You'll likely want to replace the `build:` sections for the services in the e2e test example `.yml` file with `image:`. For example, use `image: postgres:17.7` for the `postgres` service. For the proxy, you can pull the docker image from `ghcr.io/schemavaults/dbh/postgres-ws-proxy`; use the version number equal to your `@schemavaults/dbh` npm package installation:
 ```md
-# NPM Package: @schemavaults/dbh@0.13.0 => ghcr.io/schemavaults/dbh/postgres-ws-proxy:0.13.0
+# NPM Package: @schemavaults/dbh@0.15.1 => ghcr.io/schemavaults/dbh/postgres-ws-proxy:0.15.1
 ```
 
 ### In your application server code

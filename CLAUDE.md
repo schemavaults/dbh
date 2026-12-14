@@ -30,6 +30,10 @@ Key modules:
 
 The package has two export entrypoints: `.` (adapter + sql + types), `./sql` (Kysely template tag re-export), `./migrate` (migration utilities), and `./cli` (@schemavaults/dbh command-line utility).
 
+## Versioning
+
+Every push to `main` publishes the `package.json` version to npm and tags the `postgres-ws-proxy` image with it, so a change that ships needs a version bump. When you bump `version`, also update the version examples in README.md. The `bump-package-version` skill (`.claude/skills/bump-package-version/SKILL.md`) has the steps.
+
 ## Local Dev Environment
 
 - Runtime/package manager: **Bun** (v1.4.5, pinned by `packageManager` in package.json; CI's setup-bun steps and the E2E Docker images read the version from there)
