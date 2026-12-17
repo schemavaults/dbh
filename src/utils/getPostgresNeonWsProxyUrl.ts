@@ -26,8 +26,14 @@ export function getPostgresNeonWsProxyUrl({
     );
   }
 
+  // Production and staging both run against hosted Neon, which serves its
+  // WebSocket proxy on the database host itself. Development and test talk to
+  // the local postgres-ws-proxy container instead.
+  const usingHostedNeon: boolean =
+    environment === "production" || environment === "staging";
+
   let ws_host: string;
-  if (environment === "production") {
+  if (usingHostedNeon) {
     ws_host = pg_host;
   } else if (environment === "development") {
     if (pg_host.includes("localhost")) {
@@ -35,7 +41,7 @@ export function getPostgresNeonWsProxyUrl({
     } else {
       ws_host = "postgres-ws-proxy";
     }
-  } else if (environment === "test" || environment === "staging") {
+  } else if (environment === "test") {
     ws_host = "postgres-ws-proxy";
   } else {
     throw new Error("Failed to build 'ws_host' url for Postgres Neon proxy!");
@@ -46,12 +52,11 @@ export function getPostgresNeonWsProxyUrl({
     "Invalid app environment to determine postgres neon websocket proxy URL for!",
   );
 
-  const neon_api_version_suffix =
-    environment === "production"
-      ? ("v2" as const satisfies string)
-      : ("v1" as const satisfies string);
+  const neon_api_version_suffix = usingHostedNeon
+    ? ("v2" as const satisfies string)
+    : ("v1" as const satisfies string);
 
-  const usingLocalNeonProxyContainer: boolean = environment !== "production";
+  const usingLocalNeonProxyContainer: boolean = !usingHostedNeon;
   const shouldAppendPort: boolean = usingLocalNeonProxyContainer;
 
   const postgresNeonWsProxyUrl =

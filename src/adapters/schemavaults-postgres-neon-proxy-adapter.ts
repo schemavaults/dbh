@@ -131,9 +131,11 @@ export class SchemaVaultsPostgresNeonProxyAdapter<
       database: credentials.POSTGRES_DATABASE satisfies string,
       // With TLS configured, the WebSocket tunnel is what it secures (the
       // driver disables TLS inside the tunnel: neonConfig.forceDisablePgSSL)
+      // Without TLS settings, hosted Neon (production and staging) gets wss://
+      // and the local proxy container (development and test) gets ws://
       useSecureWebSocket: (tls
         ? tls.mode !== "disable"
-        : this.env === "production") satisfies boolean,
+        : this.env === "production" || this.env === "staging") satisfies boolean,
       port: parsePort(credentials.POSTGRES_PORT) satisfies number,
       wsProxy: (pg_host: string): string => {
         if (debug) {
